@@ -42,3 +42,8 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Firebase config (secrets)
+.env
+/src/environments/firebase.env.ts
+.firebaserc

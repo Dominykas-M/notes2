@@ -3,7 +3,7 @@
 </header>
 
 <main>
-  <form (ngSubmit)="add()" novalidate>
+  <form class="add-form" (ngSubmit)="add()" novalidate>
     <label for="note-title" class="visually-hidden">Title</label>
     <input id="note-title" name="title" type="text" placeholder="Title" autocomplete="off" [(ngModel)]="title">
 
@@ -16,21 +16,59 @@
     </div>
   </form>
 
-  <section aria-labelledby="notes-heading">
+  @if (notesService.offline()) {
+    <p class="banner" role="status">You're offline. Changes will sync when you reconnect.</p>
+  }
+  @if (notesService.error()) {
+    <p class="banner banner-error" role="alert">{{ notesService.error() }}</p>
+  }
+
+  <section aria-labelledby="notes-heading" [attr.aria-busy]="notesService.loading()">
     <h2 id="notes-heading" class="visually-hidden">Your notes</h2>
-    @if (notesService.notes().length === 0) {
+    @if (notesService.loading()) {
+      <p class="empty">Loading notes…</p>
+    } @else if (notesService.notes().length === 0) {
       <p class="empty">No notes yet</p>
     } @else {
       <ul class="notes">
         @for (note of notesService.notes(); track note.id) {
-          <li class="note">
-            @if (note.title) { <h3>{{ note.title }}</h3> }
-            @if (note.text) { <p>{{ note.text }}</p> }
-            <div class="note-footer">
-              <time [attr.datetime]="note.createdAt | date: 'yyyy-MM-ddTHH:mm:ss'">{{ note.createdAt | date: 'medium' }}</time>
-              <button type="button" (click)="notesService.deleteNote(note.id)"
-                      [attr.aria-label]="'Delete note ' + note.title">Delete</button>
-            </div>
+          <li class="note" [class.completed]="note.completed">
+            @if (editingId() === note.id) {
+              <form class="edit-form" (ngSubmit)="saveEdit()" (keydown.escape)="cancelEdit()" novalidate>
+                <label for="edit-title" class="visually-hidden">Title</label>
+                <input id="edit-title" name="editTitle" type="text" placeholder="Title" autocomplete="off" [(ngModel)]="editTitle">
+
+                <label for="edit-text" class="visually-hidden">Note</label>
+                <textarea id="edit-text" name="editText" rows="3" placeholder="Note" [(ngModel)]="editText"
+                          (keydown.control.enter)="saveEdit()" (keydown.meta.enter)="saveEdit()"></textarea>
+
+                <p class="error" role="alert">{{ editError }}</p>
+                <div class="note-footer">
+                  <span class="hint">Enter saves · Esc cancels</span>
+                  <span>
+                    <button type="button" (click)="cancelEdit()">Cancel</button>
+                    <button type="submit">Save</button>
+                  </span>
+                </div>
+              </form>
+            } @else {
+              @if (note.title) { <h3>{{ note.title }}</h3> }
+              @if (note.text) { <p>{{ note.text }}</p> }
+              <div class="note-footer">
+                <time [attr.datetime]="note.createdAt | date: 'yyyy-MM-ddTHH:mm:ss'">{{ note.createdAt | date: 'medium' }}</time>
+                <span>
+                  <label class="done">
+                    <input type="checkbox" [checked]="note.completed"
+                           (change)="notesService.updateNote(note.id, { completed: !note.completed })">
+                    Done
+                  </label>
+                  <button type="button" (click)="startEdit(note)"
+                          [attr.aria-label]="'Edit note ' + note.title">Edit</button>
+                  <button type="button" (click)="notesService.deleteNote(note.id)"
+                          [attr.aria-label]="'Delete note ' + note.title">Delete</button>
+                </span>
+              </div>
+            }
           </li>
         }
       </ul>

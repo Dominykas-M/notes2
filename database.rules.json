@@ -1,0 +1,20 @@
+{
+  // DEVELOPMENT ONLY: anyone can read and write all tasks. Add Firebase Auth and
+  // restrict ".read"/".write" (e.g. "auth != null") before going to production.
+  "rules": {
+    "tasks": {
+      ".read": true,
+      ".write": true,
+      "$taskId": {
+        // a note needs a title or text (the app allows either to be empty, not both)
+        ".validate": "newData.hasChildren(['title', 'text', 'completed', 'createdAt']) && (newData.child('title').val().length > 0 || newData.child('text').val().length > 0)",
+        "title": { ".validate": "newData.isString()" },
+        "text": { ".validate": "newData.isString()" },
+        "completed": { ".validate": "newData.isBoolean()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

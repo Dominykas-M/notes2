@@ -17,7 +17,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
   white-space: nowrap;
 }
 
-form {
+.add-form {
   max-width: 600px;
   margin: 0 auto 32px;
   padding: 12px 16px;
@@ -94,3 +94,26 @@ button:focus-visible { outline: 2px solid #1a73e8; }
 .note time { font-size: .8rem; color: #5f6368; }
 
 .note button { padding: 4px 10px; font-size: .85rem; color: #5f6368; }
+
+.banner {
+  max-width: 600px;
+  margin: 0 auto 16px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #fef7e0;
+  color: #5f6368;
+  text-align: center;
+}
+
+.banner-error { background: #fce8e6; color: #c5221f; }
+
+.note.completed h3,
+.note.completed p { text-decoration: line-through; color: #5f6368; }
+
+.edit-form { display: flex; flex-direction: column; gap: 4px; }
+
+.edit-form .error:empty { display: none; }
+
+.hint { font-size: .75rem; color: #5f6368; }
+
+.done { font-size: .85rem; color: #5f6368; cursor: pointer; margin-right: 4px; }

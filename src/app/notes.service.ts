@@ -1,38 +1,68 @@
-import { Injectable, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { onValue, push, ref, remove, serverTimestamp, set, update } from 'firebase/database';
+import { db } from './firebase';
 
 export interface Note {
   id: string;
   title: string;
   text: string;
+  completed: boolean;
   createdAt: number;
+  updatedAt?: number;
 }
 
-const STORAGE_KEY = 'notes';
+const TASKS = 'tasks';
 
 @Injectable({ providedIn: 'root' })
 export class NotesService {
-  readonly notes = signal<Note[]>(this.loadNotes());
+  readonly notes = signal<Note[]>([]);
+  readonly loading = signal(true);
+  readonly error = signal('');
+  readonly offline = signal(false);
 
-  loadNotes(): Note[] {
-    try {
-      const notes = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-      return Array.isArray(notes) ? notes.sort((a, b) => b.createdAt - a.createdAt) : [];
-    } catch {
-      return [];
-    }
+  constructor() {
+    const stopNotes = onValue(
+      ref(db, TASKS),
+      snapshot => {
+        const data: Record<string, Omit<Note, 'id'>> = snapshot.val() ?? {};
+        this.notes.set(
+          Object.entries(data)
+            .map(([id, note]) => ({ ...note, id }))
+            .sort((a, b) => b.createdAt - a.createdAt),
+        );
+        this.loading.set(false);
+      },
+      err => this.fail(err),
+    );
+    const stopConnected = onValue(ref(db, '.info/connected'), snapshot => this.offline.set(snapshot.val() === false));
+
+    const stop = () => { stopNotes(); stopConnected(); };
+    inject(DestroyRef).onDestroy(stop);
+    addEventListener('pagehide', stop);
   }
 
-  saveNotes(notes: Note[]): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    this.notes.set(notes);
+  addNote(title: string, text: string): Promise<void> {
+    const note = { title, text, completed: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+    return this.run(set(push(ref(db, TASKS)), note));
   }
 
-  addNote(title: string, text: string): void {
-    const note: Note = { id: crypto.randomUUID(), title, text, createdAt: Date.now() };
-    this.saveNotes([note, ...this.notes()]);
+  updateNote(id: string, changes: Partial<Pick<Note, 'title' | 'text' | 'completed'>>): Promise<void> {
+    return this.run(update(ref(db, `${TASKS}/${id}`), { ...changes, updatedAt: serverTimestamp() }));
   }
 
-  deleteNote(id: string): void {
-    this.saveNotes(this.notes().filter(note => note.id !== id));
+  deleteNote(id: string): Promise<void> {
+    return this.run(remove(ref(db, `${TASKS}/${id}`)));
+  }
+
+  private run(write: Promise<void>): Promise<void> {
+    this.error.set('');
+    return write.catch(err => this.fail(err));
+  }
+
+  private fail(err: Error): void {
+    this.loading.set(false);
+    this.error.set(err.message.includes('permission_denied')
+      ? 'Permission denied: check your database rules.'
+      : `Something went wrong: ${err.message}`);
   }
 }
